@@ -1,29 +1,33 @@
 // Hall of Fame – archive, entry render, add/delete
 // js/admin/halloffame.js
 
-// ── Archive current season into archive_captains + archive_players ──
+// ── Archive current season into archive_captains + archive_players + archive_matches + archive_goals ──
 async function archiveCurrentSeason() {
   const season = parseInt(document.getElementById('archiveSeasonNum').value);
   const msg    = document.getElementById('archiveMsg');
 
   if (!season) { msg.textContent = 'Select a season number first.'; return; }
 
-  if (!confirm(`Archive current captains and players as Season ${season}? This will overwrite any existing Season ${season} archive data.`)) return;
+  if (!confirm(`Archive current captains, players, matches and goals as Season ${season}? This will overwrite any existing Season ${season} archive data.`)) return;
 
   msg.textContent = 'Archiving...';
 
-  // Clear any existing archive for this season
-  await db.from('archive_captains').delete().eq('season', season);
-  await db.from('archive_players').delete().eq('season', season);
-
-  // Fetch live data
-  const [capRes, playRes] = await Promise.all([
+  // Fetch live data first, so a failed fetch never wipes an existing archive
+  const [capRes, playRes, matchRes, goalRes] = await Promise.all([
     db.from('captains').select('*'),
-    db.from('players').select('*')
+    db.from('players').select('*'),
+    db.from('matches').select('*'),
+    db.from('goals').select('*')
   ]);
 
   if (capRes.error) { msg.textContent = 'Error fetching captains: ' + capRes.error.message; return; }
   if (playRes.error) { msg.textContent = 'Error fetching players: ' + playRes.error.message; return; }
+  if (matchRes.error) { msg.textContent = 'Error fetching matches: ' + matchRes.error.message; return; }
+  if (goalRes.error) { msg.textContent = 'Error fetching goals: ' + goalRes.error.message; return; }
+
+  // Clear any existing archive for this season
+  await db.from('archive_captains').delete().eq('season', season);
+  await db.from('archive_players').delete().eq('season', season);
 
   // Insert captains — id is preserved from live table (matches archive PK)
   const captainsToArchive = capRes.data.map(c => ({
@@ -61,7 +65,48 @@ async function archiveCurrentSeason() {
 
   if (playErr) { msg.textContent = 'Error archiving players: ' + playErr.message; return; }
 
-  msg.textContent = `✓ Season ${season} archived — ${archivedCaps.length} captains, ${playersToArchive.length} players. You can now load season data below.`;
+  // Matches and goals. Only replace the archived copy when there is live data, so archiving a season
+  // whose live matches are already gone never wipes matches/goals archived earlier.
+  let matchesArchived = 0, goalsArchived = 0;
+  if (matchRes.data.length) {
+    await db.from('archive_goals').delete().eq('season', season);
+    await db.from('archive_matches').delete().eq('season', season);
+
+    const matchesToArchive = matchRes.data.map(m => ({
+      season,
+      id:              m.id,
+      home_captain_id: m.home_captain_id,
+      away_captain_id: m.away_captain_id,
+      home_score:      m.home_score,
+      away_score:      m.away_score,
+      played:          m.played,
+      round:           m.round,
+      display_order:   m.display_order,
+      mvp_player_id:   m.mvp_player_id || null,
+      created_at:      m.created_at,
+    }));
+    const { error: matchErr } = await db.from('archive_matches').insert(matchesToArchive);
+    if (matchErr) { msg.textContent = 'Error archiving matches: ' + matchErr.message; return; }
+    matchesArchived = matchesToArchive.length;
+
+    const goalsToArchive = goalRes.data.map(g => ({
+      season,
+      id:         g.id,
+      match_id:   g.match_id,
+      player_id:  g.player_id,
+      captain_id: g.captain_id,
+      created_at: g.created_at,
+    }));
+    if (goalsToArchive.length) {
+      const { error: goalErr } = await db.from('archive_goals').insert(goalsToArchive);
+      if (goalErr) { msg.textContent = 'Error archiving goals: ' + goalErr.message; return; }
+    }
+    goalsArchived = goalsToArchive.length;
+  }
+
+  msg.textContent = `✓ Season ${season} archived — ${archivedCaps.length} captains, ${playersToArchive.length} players, `
+    + (matchRes.data.length ? `${matchesArchived} matches, ${goalsArchived} goals` : 'no live matches (existing match archive left untouched)')
+    + '. You can now load season data below.';
 
   // Auto-select this season in the HoF form and load dropdowns
   document.getElementById('hofSeason').value = season;
