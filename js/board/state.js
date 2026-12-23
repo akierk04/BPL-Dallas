@@ -62,7 +62,8 @@ let allCaptains=[], allPlayers=[], allMatches=[], allGoals=[], allPayments=[], p
     function applyTabVisibility() {
       var bar = document.querySelector('.tabs');
       if (!bar) return;
-      var inAuction = HIDE_TABS_DURING_AUCTION && typeof auctionInProgress === 'function' && auctionInProgress();
+      var inAuction = HIDE_TABS_DURING_AUCTION && typeof auctionInProgress === 'function'
+        && (auctionInProgress() || (typeof seasonNotStarted === 'function' && seasonNotStarted()));
       bar.style.display = inAuction ? 'none' : '';
       document.querySelectorAll('.tabs .tab').forEach(function(btn) {
         var name = btn.getAttribute('data-tab');

@@ -50,7 +50,7 @@ function manualRefresh() {
 var _lastWake = 0;
 function wakeRefresh() {
   if (document.visibilityState !== 'visible') return;
-  if (!allPlayers.length) return; // first load not finished yet
+  if (!_boardLoaded) return; // first load not finished yet
   var now = Date.now();
   if (now - _lastWake < 5000) return;
   _lastWake = now;
@@ -64,7 +64,7 @@ window.addEventListener('online', wakeRefresh);
 // (auction and Match Day). Random start offset so phones do not all query at the same instant.
 var _polling = false;
 function backupPoll() {
-  if (document.visibilityState === 'visible' && allPlayers.length && !_polling) {
+  if (document.visibilityState === 'visible' && _boardLoaded && !_polling) {
     _polling = true;
     Promise.resolve(refreshForPhase()).catch(function() { rtDown = true; }).finally(function() { _polling = false; updateFreshness(); });
   }
