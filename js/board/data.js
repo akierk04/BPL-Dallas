@@ -106,16 +106,23 @@ async function loadHallOfFameData() {
 // Which refresh applies right now: while any player is still unsold the auction is
 // in progress and bidding_state matters; afterwards only match data does.
 var _lastDataAt = Date.now();
+var _boardLoaded = false;   // set once any data load has finished (allPlayers can legitimately be empty between seasons)
 function markFresh() {
   _lastDataAt = Date.now();
+  _boardLoaded = true;
   if (typeof applyTabVisibility === 'function') applyTabVisibility();
 }
 
 function auctionInProgress() {
   return allPlayers.length > 0 && allPlayers.some(function(p) { return !p.is_sold; });
 }
+// No players at all = a new season that has not started (tables cleared). Treated like the pre-auction
+// phase: tab bar hidden, bidding_state (start time, countdown) is what gets refreshed.
+function seasonNotStarted() {
+  return _boardLoaded && allPlayers.length === 0;
+}
 function refreshForPhase() {
-  return auctionInProgress() ? loadBiddingData() : loadMatchData();
+  return (auctionInProgress() || seasonNotStarted()) ? loadBiddingData() : loadMatchData();
 }
 
 async function loadBiddingData() {

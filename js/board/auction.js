@@ -321,7 +321,10 @@ function isPreAuctionMode() {
       const unsoldCount = allPlayers.filter(p => !p.is_sold).length;
       const auctionDone = allPlayers.length > 0 && unsoldCount === 0;
 
-      if (isPreAuctionMode()) {
+      if (typeof seasonNotStarted === 'function' && seasonNotStarted()) {
+        el.textContent = 'Off-season';
+        tournamentBanner.style.display = 'none';
+      } else if (isPreAuctionMode()) {
         el.textContent = 'Pre-auction mode · countdown live';
         tournamentBanner.style.display = 'none';
       } else if (auctionDone) {
