@@ -59,11 +59,23 @@ let allCaptains=[], allPlayers=[], allMatches=[], allGoals=[], allPayments=[], p
     var HIDE_TABS_DURING_AUCTION = true;
     var TABS_AFTER_AUCTION = ['auction', 'schedule', 'standings', 'bracket', 'stats'];
     var HOME_TAB_AFTER_AUCTION = 'schedule';   // where a fresh page load lands once the auction is over
+    // Between seasons (the player table is empty) the board shows only these tabs.
+    var TABS_OFFSEASON = ['dues', 'hall'];
+    var HOME_TAB_OFFSEASON = 'hall';
     function applyTabVisibility() {
       var bar = document.querySelector('.tabs');
       if (!bar) return;
-      var inAuction = HIDE_TABS_DURING_AUCTION && typeof auctionInProgress === 'function'
-        && (auctionInProgress() || (typeof seasonNotStarted === 'function' && seasonNotStarted()));
+      var offseason = typeof seasonNotStarted === 'function' && seasonNotStarted();
+      if (offseason) {
+        bar.style.display = '';
+        document.querySelectorAll('.tabs .tab').forEach(function(btn) {
+          btn.style.display = TABS_OFFSEASON.indexOf(btn.getAttribute('data-tab')) === -1 ? 'none' : '';
+        });
+        if (TABS_OFFSEASON.indexOf(activeBoardTab) === -1) switchBoardTab(HOME_TAB_OFFSEASON);
+        if (typeof renderBoardMatchDayBanner === 'function') renderBoardMatchDayBanner();
+        return;
+      }
+      var inAuction = HIDE_TABS_DURING_AUCTION && typeof auctionInProgress === 'function' && auctionInProgress();
       bar.style.display = inAuction ? 'none' : '';
       document.querySelectorAll('.tabs .tab').forEach(function(btn) {
         var name = btn.getAttribute('data-tab');
